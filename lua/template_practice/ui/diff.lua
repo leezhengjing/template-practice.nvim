@@ -2,7 +2,7 @@ local utils = require("template_practice.utils")
 
 local M = {}
 
---- Show comparison between user buffer and reference template
+--- Show scorecard and comparison between user buffer and reference template
 ---@param user_buf integer
 ---@param template table
 ---@param elapsed_seconds integer
@@ -11,98 +11,136 @@ function M.show_comparison(user_buf, template, elapsed_seconds, on_continue)
   local user_lines = vim.api.nvim_buf_get_lines(user_buf, 0, -1, false)
   local ref_lines = vim.split(template.solution:gsub("\r\n", "\n"), "\n")
 
-  -- Calculate score
-  local pct, matches, total = utils.calculate_similarity(user_lines, ref_lines)
-  local time_str = utils.format_time(elapsed_seconds)
+  -- Calculate detailed score report
+  local score = utils.evaluate_score(user_lines, ref_lines, elapsed_seconds, template.target_seconds)
 
-  -- 1. Create a notification / float banner
-  local banner_lines = {
-    string.format(" ⏱️  Time Elapsed : %s", time_str),
-    string.format(" 🎯 Match Score  : %d%% (%d / %d lines)", pct, matches, total),
-    "",
-    " [q] Close diff & finish    [c] Continue practicing    [y] Copy solution",
-  }
-
-  local width = 68
-  local height = #banner_lines
-  local banner_buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(banner_buf, 0, -1, false, banner_lines)
-  vim.bo[banner_buf].buftype = "nofile"
-  vim.bo[banner_buf].bufhidden = "wipe"
-  vim.bo[banner_buf].modifiable = false
-
-  local banner_win = vim.api.nvim_open_win(banner_buf, false, {
-    relative = "editor",
-    width = width,
-    height = height,
-    row = 2,
-    col = math.floor((vim.o.columns - width) / 2),
-    style = "minimal",
-    border = "rounded",
-    title = string.format(" 🏁 Submission: %s ", template.name),
-    title_pos = "center",
-  })
-
-  -- 2. Open reference buffer in a vertical split next to user buffer
-  -- Make sure user window is active
-  local user_win = vim.fn.bufwinid(user_buf)
-  if user_win ~= -1 then
-    vim.api.nvim_set_current_win(user_win)
-  end
-
-  -- Enable diff on user window
-  vim.cmd("diffthis")
-
-  -- Create reference scratch buffer
+  -- Create reference buffer
   local ref_buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(ref_buf, 0, -1, false, ref_lines)
   vim.bo[ref_buf].buftype = "nofile"
   vim.bo[ref_buf].bufhidden = "wipe"
   vim.bo[ref_buf].filetype = template.filetype or "cpp"
-  vim.api.nvim_buf_set_name(ref_buf, "[Reference] " .. template.name)
+  pcall(vim.api.nvim_buf_set_name, ref_buf, "[Reference] " .. template.name)
   vim.bo[ref_buf].modifiable = false
 
-  -- Vertical split for reference
-  vim.cmd("rightbelow vsplit")
-  local ref_win = vim.api.nvim_get_current_win()
-  vim.api.nvim_win_set_buf(ref_win, ref_buf)
-  vim.cmd("diffthis")
+  -- Prepare Scorecard Modal lines
+  local card_lines = {
+    "",
+    string.format("  🎯  Template    : %s", template.name),
+    string.format("  ⭐  Evaluation  : %s", score.grade_icon),
+    string.format("  📊  Similarity  : %d%% (%d / %d lines matching)", score.pct, score.matches, score.total),
+    string.format("  ⏱️   Time Spent  : %s  (Target: %s)  %s", score.time_str, score.target_str, score.speed_icon),
+    "",
+    "  💬  Feedback    : " .. score.feedback,
+    "",
+    "  ──────────────────────────────────────────────────────────────────────────",
+    "   [d] / <CR> Open Diff View     [c] Continue Practicing",
+    "   [y] Copy Solution             [q] Finish & Close",
+    "",
+  }
 
-  local function close_diff()
-    if vim.api.nvim_win_is_valid(banner_win) then
-      vim.api.nvim_win_close(banner_win, true)
-    end
-    if vim.api.nvim_win_is_valid(ref_win) then
-      vim.api.nvim_win_close(ref_win, true)
-    end
-    if vim.api.nvim_win_is_valid(user_win) then
-      vim.api.nvim_set_current_win(user_win)
-      vim.cmd("diffoff!")
+  local width = 76
+  local height = #card_lines
+  local card_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(card_buf, 0, -1, false, card_lines)
+  vim.bo[card_buf].buftype = "nofile"
+  vim.bo[card_buf].bufhidden = "wipe"
+  vim.bo[card_buf].modifiable = false
+
+  local row = math.max(1, math.floor((vim.o.lines - height) / 2) - 4)
+  local col = math.floor((vim.o.columns - width) / 2)
+
+  local card_win = vim.api.nvim_open_win(card_buf, true, {
+    relative = "editor",
+    width = width,
+    height = height,
+    row = row,
+    col = col,
+    style = "minimal",
+    border = "rounded",
+    title = " 🏆 Practice Scorecard ",
+    title_pos = "center",
+  })
+
+  local diff_opened = false
+  local diffbandit_session = nil
+  local ref_win = nil
+  local user_win = vim.fn.bufwinid(user_buf)
+
+  local function close_card()
+    if vim.api.nvim_win_is_valid(card_win) then
+      vim.api.nvim_win_close(card_win, true)
     end
   end
 
-  -- Keybindings inside ref_buf and user_buf
-  local function set_diff_keys(b)
-    vim.keymap.set("n", "q", function()
-      close_diff()
-    end, { buffer = b, silent = true, desc = "Close diff view" })
+  local function open_diff()
+    close_card()
+    if diff_opened then return end
+    diff_opened = true
 
-    vim.keymap.set("n", "c", function()
-      close_diff()
-      if on_continue then
-        on_continue()
+    -- Check if DiffBandit is installed and available
+    local has_diffbandit, diffbandit = pcall(require, "diffbandit")
+    if has_diffbandit then
+      -- DiffBandit buffers mode: Left = Reference, Right = User Code (editable)
+      local session, _ = diffbandit.buffers(ref_buf, user_buf, {
+        left_label = "Reference: " .. template.name,
+        right_label = string.format("Your Code (%s, %d%%)", score.time_str, score.pct),
+      })
+      diffbandit_session = session
+    else
+      -- Fallback to native Neovim side-by-side diff
+      if user_win ~= -1 and vim.api.nvim_win_is_valid(user_win) then
+        vim.api.nvim_set_current_win(user_win)
       end
-    end, { buffer = b, silent = true, desc = "Continue practicing" })
+      vim.cmd("diffthis")
 
-    vim.keymap.set("n", "y", function()
-      vim.fn.setreg("+", template.solution)
-      vim.notify("Copied reference solution to clipboard!", vim.log.levels.INFO)
-    end, { buffer = b, silent = true, desc = "Copy reference solution" })
+      vim.cmd("rightbelow vsplit")
+      ref_win = vim.api.nvim_get_current_win()
+      vim.api.nvim_win_set_buf(ref_win, ref_buf)
+      vim.cmd("diffthis")
+
+      local function close_native_diff()
+        if ref_win and vim.api.nvim_win_is_valid(ref_win) then
+          vim.api.nvim_win_close(ref_win, true)
+        end
+        if user_win ~= -1 and vim.api.nvim_win_is_valid(user_win) then
+          vim.api.nvim_set_current_win(user_win)
+          vim.cmd("diffoff!")
+        end
+      end
+
+      vim.keymap.set("n", "q", close_native_diff, { buffer = ref_buf, silent = true })
+      vim.keymap.set("n", "q", close_native_diff, { buffer = user_buf, silent = true })
+    end
   end
 
-  set_diff_keys(ref_buf)
-  set_diff_keys(user_buf)
-  set_diff_keys(banner_buf)
+  -- Keybindings inside Scorecard Modal
+  local function bind_card(key, fn)
+    vim.keymap.set("n", key, fn, { buffer = card_buf, silent = true, nowait = true })
+  end
+
+  bind_card("d", open_diff)
+  bind_card("<CR>", open_diff)
+
+  bind_card("q", function()
+    close_card()
+  end)
+
+  bind_card("<Esc>", function()
+    close_card()
+  end)
+
+  bind_card("c", function()
+    close_card()
+    if on_continue then
+      on_continue()
+    end
+  end)
+
+  bind_card("y", function()
+    vim.fn.setreg("+", template.solution)
+    vim.notify("Copied reference solution to clipboard!", vim.log.levels.INFO)
+  end)
 end
 
 --- Peek at reference solution in a floating popup window without ending practice
@@ -133,17 +171,14 @@ function M.peek_solution(template)
     title_pos = "center",
   })
 
-  vim.keymap.set("n", "q", function()
+  local function close_peek()
     if vim.api.nvim_win_is_valid(win) then
       vim.api.nvim_win_close(win, true)
     end
-  end, { buffer = buf, silent = true })
+  end
 
-  vim.keymap.set("n", "<Esc>", function()
-    if vim.api.nvim_win_is_valid(win) then
-      vim.api.nvim_win_close(win, true)
-    end
-  end, { buffer = buf, silent = true })
+  vim.keymap.set("n", "q", close_peek, { buffer = buf, silent = true })
+  vim.keymap.set("n", "<Esc>", close_peek, { buffer = buf, silent = true })
 end
 
 return M

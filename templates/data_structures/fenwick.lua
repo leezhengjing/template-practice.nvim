@@ -3,6 +3,7 @@ return {
   name = "Fenwick Tree / Binary Indexed Tree",
   category = "Data Structures",
   filetype = "cpp",
+  target_seconds = 120,
   description = "Fenwick Tree supporting 1-based point additions and prefix sum queries in O(log N).",
   skeleton = [[
 #include <bits/stdc++.h>

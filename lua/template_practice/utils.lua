@@ -73,6 +73,57 @@ function M.calculate_similarity(user_lines, ref_lines)
   return pct, matches, total
 end
 
+--- Evaluate full score report including grade, speed rating, and feedback
+---@param user_lines string[]
+---@param ref_lines string[]
+---@param elapsed_seconds integer
+---@param target_seconds? integer
+---@return table
+function M.evaluate_score(user_lines, ref_lines, elapsed_seconds, target_seconds)
+  local pct, matches, total = M.calculate_similarity(user_lines, ref_lines)
+  local target = target_seconds or 240 -- default 4 minutes
+
+  local grade, grade_icon, feedback
+  if pct >= 95 then
+    grade = "S"
+    grade_icon = "🏆 Grade S (Mastery)"
+    feedback = "Flawless reproduction! Template is committed to muscle memory."
+  elseif pct >= 85 then
+    grade = "A"
+    grade_icon = "⭐ Grade A (Excellent)"
+    feedback = "Solid implementation with only minor syntactic or naming differences."
+  elseif pct >= 70 then
+    grade = "B"
+    grade_icon = "👍 Grade B (Proficient)"
+    feedback = "Good grasp of core logic, but some methods or edge cases differ."
+  else
+    grade = "C"
+    grade_icon = "⚠️ Grade C (Needs Practice)"
+    feedback = "Significant differences from reference template. Check diff and retry!"
+  end
+
+  local speed_icon
+  if elapsed_seconds <= math.floor(target * 0.75) then
+    speed_icon = "⚡ Blazing Fast"
+  elseif elapsed_seconds <= target then
+    speed_icon = "🎯 On Target"
+  else
+    speed_icon = "🐢 Over Target Time"
+  end
+
+  return {
+    pct = pct,
+    matches = matches,
+    total = total,
+    grade = grade,
+    grade_icon = grade_icon,
+    speed_icon = speed_icon,
+    time_str = M.format_time(elapsed_seconds),
+    target_str = M.format_time(target),
+    feedback = feedback,
+  }
+end
+
 --- Create a centered floating window
 ---@param width_ratio number
 ---@param height_ratio number

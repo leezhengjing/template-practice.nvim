@@ -3,6 +3,7 @@ return {
   name = "Dijkstra's Algorithm (Single Source Shortest Path)",
   category = "Graph",
   filetype = "cpp",
+  target_seconds = 180,
   description = "Standard Dijkstra on weighted graph with non-negative edge weights using std::priority_queue.",
   skeleton = [[
 #include <bits/stdc++.h>

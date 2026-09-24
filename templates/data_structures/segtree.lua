@@ -3,6 +3,7 @@ return {
   name = "Segment Tree (Point Update, Range Sum)",
   category = "Data Structures",
   filetype = "cpp",
+  target_seconds = 240,
   description = "Segment Tree supporting O(N) build, O(log N) point update, and O(log N) range sum queries.",
   skeleton = [[
 #include <bits/stdc++.h>

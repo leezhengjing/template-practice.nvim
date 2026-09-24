@@ -3,6 +3,7 @@ return {
   name = "Lazy Segment Tree (Range Update, Range Sum)",
   category = "Data Structures",
   filetype = "cpp",
+  target_seconds = 360,
   description = "Segment Tree with lazy propagation supporting range addition updates and range sum queries.",
   skeleton = [[
 #include <bits/stdc++.h>

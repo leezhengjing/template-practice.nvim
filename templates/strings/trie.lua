@@ -3,6 +3,7 @@ return {
   name = "Trie (Prefix Tree)",
   category = "Strings",
   filetype = "cpp",
+  target_seconds = 180,
   description = "Standard 26-lowercase character Trie supporting insert, search, and prefix matching.",
   skeleton = [[
 #include <bits/stdc++.h>

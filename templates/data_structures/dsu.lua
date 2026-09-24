@@ -3,6 +3,7 @@ return {
   name = "Disjoint Set Union (DSU / Union-Find)",
   category = "Data Structures",
   filetype = "cpp",
+  target_seconds = 90,
   description = "DSU with path compression and size-based union finding in near O(1) amortized time.",
   skeleton = [[
 #include <bits/stdc++.h>
