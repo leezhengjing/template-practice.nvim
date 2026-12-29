@@ -12,6 +12,7 @@ A Neovim plugin designed for competitive programmers and engineers to practice w
 - **Reference Peeking**: Stuck during practice? Run `:Template peek` to open a quick solution preview without ending your attempt.
 - **Built-in & Local Sources**:
   - Comes bundled with standard templates (Segment Tree, Lazy Segment Tree, Fenwick, DSU, Dijkstra, Trie).
+  - Also bundles 20 competitive-programming **pattern** templates (Backtracking, Binary Search, BFS/DFS on Trees, Graphs and Matrices, Greedy, Intervals, Mono Stack, Prefix Sum, Sliding Window, Topological Sort, Trie, Two Pointers, Union Find). Each is a compilable C++ solution with a `USE FOR:` comment listing the question types it solves.
   - Point `template_dirs` at any folder with code files (like `~/Documents/CS3223/own-library`), and they'll be automatically discovered as practice templates!
   - Extensible architecture ready for remote syncing (e.g. GitHub repos, web APIs).
 

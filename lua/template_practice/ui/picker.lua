@@ -66,6 +66,18 @@ function M.open(on_select)
       icon = "🕸️ "
     elseif tpl.category == "Strings" then
       icon = "🔤 "
+    elseif tpl.category == "Backtracking" then
+      icon = "🔙 "
+    elseif tpl.category == "Binary Search" then
+      icon = "🔎 "
+    elseif tpl.category == "Tree" then
+      icon = "🌳 "
+    elseif tpl.category == "Greedy" then
+      icon = "💰 "
+    elseif tpl.category == "Array" then
+      icon = "🧮 "
+    elseif tpl.category == "Sorting" then
+      icon = "📊 "
     end
     table.insert(lines, " " .. icon .. tpl.name)
   end
